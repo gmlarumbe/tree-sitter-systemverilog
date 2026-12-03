@@ -2374,7 +2374,7 @@ const rules = {
   named_port_connection: $ => seq(
     repeat($.attribute_instance),
     choice(
-      seq(optional($._directives), '.', field('port_name', $.port_identifier), optseq('(', optional(field('connection', $.expression)), ')')),
+      seq(repeat($._directives), '.', field('port_name', $.port_identifier), optseq('(', optional(field('connection', $.expression)), ')')),
       '.*'
     )
   ),
@@ -2413,7 +2413,7 @@ const rules = {
   named_checker_port_connection: $ => seq( // Similar to $.named_port_connection
     repeat($.attribute_instance),
     choice(
-      seq(optional($._directives), '.', field('port_name', $.formal_port_identifier), optseq('(', optional(field('connection', $._property_actual_arg)), ')')),
+      seq(repeat($._directives), '.', field('port_name', $.formal_port_identifier), optseq('(', optional(field('connection', $._property_actual_arg)), ')')),
       '.*'
     )
   ),
