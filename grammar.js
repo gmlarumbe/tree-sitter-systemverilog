@@ -1680,7 +1680,8 @@ const rules = {
       $.data_declaration,
       $.local_parameter_declaration,
       $.parameter_declaration,
-      $.let_declaration
+      $.let_declaration,
+      prec.dynamic(-1, $._directives) // Out of LRM
     )
   ),
 
@@ -5674,6 +5675,7 @@ module.exports = grammar({
     //     1:  module_nonansi_header  'initial'  'if'  '('  cond_predicate  ')'  statement_or_null  'else'  (conditional_statement  'if'  '('  cond_predicate  ')'  statement_or_null)  •  'endmodule'  …          (precedence: 0, associativity: Right)
     //     2:  module_nonansi_header  'initial'  'if'  '('  cond_predicate  ')'  statement_or_null  (conditional_statement_repeat1  'else'  'if'  '('  cond_predicate  ')'  statement_or_null)  •  'endmodule'  …
     [$.conditional_statement],
+    [$.block_item_declaration, $.statement_item],
 
 
     // This is a real conflict, since it needs more lookeahead to distinguish between a hierarchical identifier
