@@ -77,11 +77,7 @@ EXCLUDED_FILELIST=(sv-tests/chapter-5/5.6.4--compiler-directives-preprocessor-ma
                    pulp_axi/src/axi_interleaved_xbar.sv # Preprocessing on the last parameter/port, too much effort on handling the comma
                    pulp_axi/src/axi_xbar.sv             # Preprocessing on the last parameter/port, too much effort on handling the comma
                    # CVA6
-                   cva6/SyncDpRam.sv                  # Conditional directives
-                   cva6/SyncSpRam.sv                  # Conditional directives
                    cva6/SyncSpRamBeNx32.sv            # Conditional directives
-                   cva6/SyncSpRamBeNx64.sv            # Conditional directives
-                   cva6/SyncTpRam.sv                  # Conditional directives
                    cva6/ariane_xilinx.sv              # Conditional directives
                    cva6/riscv_core_setting.sv         # Conditional directives
                    cva6/riscv_custom_instr_enum.sv    # Include file for enum elements
