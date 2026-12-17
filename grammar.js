@@ -1680,7 +1680,8 @@ const rules = {
       $.data_declaration,
       $.local_parameter_declaration,
       $.parameter_declaration,
-      $.let_declaration
+      $.let_declaration,
+      prec.dynamic(-1, $._directives) // Out of LRM
     )
   ),
 
@@ -6272,6 +6273,14 @@ module.exports = grammar({
     [$.expression, $.hierarchical_identifier, $._directives],
     [$._method_call_root, $.hierarchical_identifier, $._directives],
     [$.primary_literal, $._directives],
+
+    // Allow compiler directives around block item declarations (#99): a declaration
+    // wrapped in `ifdef/`endif can also be read as a statement, so keep both
+    // interpretations alive until the next token disambiguates them.
+    //   task ... `ifdef ABC  int a;  `endif ... endtask
+    //   1: ... (block_item_declaration  $._directives  net_declaration ...)
+    //   2: ... (statement_item  $._directives  statement ...)
+    [$.block_item_declaration, $.statement_item],
   ],
 
 });
