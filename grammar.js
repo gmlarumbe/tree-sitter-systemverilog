@@ -4143,12 +4143,22 @@ const rules = {
     seq(optional($._assignment_pattern_expression_type), $.assignment_pattern_net_lvalue)
   ),
 
+  // Out of LRM (#100): tf_call in variable_lvalue
+  _lvalue_tf_call_parens: $ => prec('_lvalue_tf_call_parens', seq(
+    $.ps_or_hierarchical_tf_identifier, '(', optional($.list_of_arguments), ')'
+  )),
+
   variable_lvalue: $ => prec('variable_lvalue', choice(
     seq(
       // $.class_qualifier Out of LRM in optchoice: needed for static class access
       optchoice(seq($.implicit_class_handle, '.'), $.package_scope, $.class_qualifier),
       $.hierarchical_variable_identifier,
       optional($.select)
+    ),
+    // Out of LRM (#100): allow tf_call in lvalue
+    seq(
+      alias($._lvalue_tf_call_parens, $.tf_call),
+      repeat1($.select)
     ),
     seq('{', commaSep1($.variable_lvalue), '}'),
     seq(optional($._assignment_pattern_expression_type), $.assignment_pattern_variable_lvalue),
@@ -5407,6 +5417,8 @@ module.exports = grammar({
     // 1:  (hierarchical_identifier  _identifier)  •  ';'  …  (precedence: 'hierarchical_identifier')
     // 2:  (tf_call  _identifier)  •  ';'  …                  (precedence: 'tf_call')
     ['hierarchical_identifier', 'tf_call'],
+    ['hierarchical_identifier', '_lvalue_tf_call_parens'],
+
     //   'var'  _identifier  '='  hierarchical_identifier  •  ';'  …
     //   1:  'var'  _identifier  '='  (primary  hierarchical_identifier)  •  ';'  …  (precedence: 'primary')
     //   2:  'var'  _identifier  '='  (tf_call  hierarchical_identifier)  •  ';'  …  (precedence: 'tf_call')
@@ -6281,6 +6293,9 @@ module.exports = grammar({
     //   1: ... (block_item_declaration  $._directives  net_declaration ...)
     //   2: ... (statement_item  $._directives  statement ...)
     [$.block_item_declaration, $.statement_item],
+
+    // Out of LRM(#100): keep both tf_call and lvalue_tf_call alive until the next token
+    [$.tf_call, $._lvalue_tf_call_parens],
   ],
 
 });
