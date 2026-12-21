@@ -32871,6 +32871,39 @@
         }
       ]
     },
+    "_lvalue_tf_call_parens": {
+      "type": "PREC",
+      "value": "_lvalue_tf_call_parens",
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "ps_or_hierarchical_tf_identifier"
+          },
+          {
+            "type": "STRING",
+            "value": "("
+          },
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "list_of_arguments"
+              },
+              {
+                "type": "BLANK"
+              }
+            ]
+          },
+          {
+            "type": "STRING",
+            "value": ")"
+          }
+        ]
+      }
+    },
     "variable_lvalue": {
       "type": "PREC",
       "value": "variable_lvalue",
@@ -32929,6 +32962,27 @@
                     "type": "BLANK"
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_lvalue_tf_call_parens"
+                },
+                "named": true,
+                "value": "tf_call"
+              },
+              {
+                "type": "REPEAT1",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "select"
+                }
               }
             ]
           },
@@ -38137,6 +38191,10 @@
     [
       "block_item_declaration",
       "statement_item"
+    ],
+    [
+      "tf_call",
+      "_lvalue_tf_call_parens"
     ]
   ],
   "precedences": [
@@ -38726,6 +38784,16 @@
       {
         "type": "STRING",
         "value": "tf_call"
+      }
+    ],
+    [
+      {
+        "type": "STRING",
+        "value": "hierarchical_identifier"
+      },
+      {
+        "type": "STRING",
+        "value": "_lvalue_tf_call_parens"
       }
     ],
     [
