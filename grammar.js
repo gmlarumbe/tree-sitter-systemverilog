@@ -193,6 +193,23 @@ function binary_expr($, table, expr) {
   }));
 }
 
+// Each binary operator level and its attributes are one hidden rule, so the right operand states are built once (-> and <-> excluded): see #103
+const BINARY_OP_LEVELS = Object.entries(PREC).filter(([name, p]) => name !== 'IMPLICATION' && BINARY_OP_TABLE.some(([, q]) => q === p));
+const BINARY_OP_PLAIN = BINARY_OP_TABLE.filter(([, p]) => p === PREC.IMPLICATION);
+const binaryOperatorRule = (name) => '_binary_operator_' + name.toLowerCase();
+const oneOrChoice = (ops) => ops.length === 1 ? ops[0] : choice(...ops);
+
+function binary_level_expr($, expr) {
+  return choice(
+    ...BINARY_OP_LEVELS.map(([name, p]) => prec.left(p, seq(
+      field('left', expr),
+      $[binaryOperatorRule(name)],
+      field('right', expr),
+    ))),
+    binary_expr($, BINARY_OP_PLAIN, expr),
+  );
+}
+
 function unary_expr($, operator, arg) {
   return prec.left(PREC.UNARY, seq(
     field('operator', operator),
@@ -3967,13 +3984,19 @@ const rules = {
     $.variable_lvalue, repeat($.attribute_instance), $.inc_or_dec_operator
   )),
 
-  _binary_expression: $ => binary_expr($, BINARY_OP_TABLE, $.expression),
+  _binary_expression: $ => binary_level_expr($, $.expression),
 
   _parenthesized_expression: $ => paren_expr($.operator_assignment),
 
   _constant_unary_expression: $ => unary_expr($, $.unary_operator, $.constant_primary),
 
-  _constant_binary_expression: $ => binary_expr($, BINARY_OP_TABLE, $.constant_expression),
+  _constant_binary_expression: $ => binary_level_expr($, $.constant_expression),
+
+  ...Object.fromEntries(BINARY_OP_LEVELS.map(([name, p]) => [binaryOperatorRule(name), $ => seq(
+    // @ts-ignore
+    field('operator', oneOrChoice(BINARY_OP_TABLE.filter(([, q]) => q === p).map(([op]) => op))),
+    repeat($.attribute_instance),
+  )])),
 
   _constant_conditional_expression: $ => conditional_expr($, $.constant_expression, $.constant_expression),
 
