@@ -224,6 +224,8 @@ function paren_expr(expr) {
  *
  */
 
+// Rules with optional parts move their shared end into a hidden rule (_<rule>_body, _<rule>_rest, ...), so its parse states are built once: see #101
+
 const rules = {
 
   // LRM includes optional $.timeunits_declaration. but having it creates
@@ -424,6 +426,10 @@ const rules = {
     'checker',
     field('name', $.checker_identifier),
     optseq('(', optional($.checker_port_list), ')'),
+    $._checker_declaration_body
+  ),
+
+  _checker_declaration_body: $ => seq(
     ';',
     repseq(repeat($.attribute_instance), alias($.checker_or_generate_item, $.checker_item)),
     enclosing('endchecker', $.checker_identifier)
@@ -434,13 +440,25 @@ const rules = {
     'class',
     optional($.final_specifier),
     field('name', $.class_identifier),
+    $._class_declaration_rest
+  ),
+
+  _class_declaration_rest: $ => seq(
     optional($.parameter_port_list),
-    optseq(
-      'extends',
-      $.class_type,
-      optseq('(', choice(optional($.list_of_arguments), 'default'), ')')
-    ),
-    optseq('implements', commaSep1($.interface_class_type)),
+    optional($._class_declaration_extends),
+    optional($._class_declaration_implements),
+    $._class_declaration_body
+  ),
+
+  _class_declaration_implements: $ => seq('implements', commaSep1($.interface_class_type)),
+
+  _class_declaration_extends: $ => seq(
+    'extends',
+    $.class_type,
+    optseq('(', choice(optional($.list_of_arguments), 'default'), ')')
+  ),
+
+  _class_declaration_body: $ => seq(
     ';',
     optional($.timeunits_declaration), // Out of LRM
     repeat($.class_item),
@@ -452,6 +470,10 @@ const rules = {
     field('name', $.class_identifier),
     optional($.parameter_port_list),
     optseq('extends', optional(commaSep1($.interface_class_type)), ';'),
+    $._interface_class_declaration_body
+  ),
+
+  _interface_class_declaration_body: $ => seq(
     repeat($.interface_class_item),
     enclosing('endclass',$.class_identifier)
   ),
@@ -459,7 +481,12 @@ const rules = {
   package_declaration: $ => prec('package_declaration', seq(
     repeat($.attribute_instance),
     'package', optional($.lifetime),
-    field('name', $.package_identifier), ';',
+    field('name', $.package_identifier),
+    $._package_declaration_body
+  )),
+
+  _package_declaration_body: $ => prec('package_declaration', seq(
+    ';',
     optional($.timeunits_declaration),
     repseq(repeat($.attribute_instance), alias($._package_item, $.package_item)),
     enclosing('endpackage',$.package_identifier)
@@ -861,12 +888,25 @@ const rules = {
 
   class_constructor_declaration: $ => prec('class_constructor_declaration', seq(
     'function', optional($.class_scope), 'new',
+    $._class_constructor_rest
+  )),
+
+  _class_constructor_rest: $ => prec('class_constructor_declaration', seq(
     optseq('(', optional($.class_constructor_arg_list), ')'), ';',
     repeat($.block_item_declaration),
-    optseq('super', '.', 'new', optseq('(', optional($.list_of_arguments), ')'), ';'),
+    optional($._class_constructor_super_new),
+    $._class_constructor_body
+  )),
+
+  // Same precedence as class_constructor_declaration: after 'super' '.', super.new wins over a statement
+  _class_constructor_super_new: $ => prec('class_constructor_declaration', seq(
+    'super', '.', 'new', optseq('(', optional($.list_of_arguments), ')'), ';'
+  )),
+
+  _class_constructor_body: $ => seq(
     repeat($.function_statement_or_null),
     enclosing('endfunction', 'new')
-  )),
+  ),
 
   class_constructor_prototype: $ => seq(
     'function', 'new',
@@ -1557,10 +1597,18 @@ const rules = {
     optional($._function_data_type_or_implicit),
     optchoice(seq($.interface_identifier, '.'), $.class_scope),
     field('name', $.function_identifier),
+    $._function_body
+  ),
+
+  _function_body: $ => seq(
     choice(
       seq(';', repeat($.tf_item_declaration)),
       seq('(', optional($.tf_port_list), ')', ';', repeat($.block_item_declaration))
     ),
+    $._function_statements
+  ),
+
+  _function_statements: $ => seq(
     repeat($.function_statement_or_null),
     enclosing('endfunction', $.function_identifier)
   ),
@@ -1614,10 +1662,18 @@ const rules = {
   task_body_declaration: $ => seq(
     optchoice(seq($.interface_identifier, '.'), $.class_scope),
     field('name', $.task_identifier),
+    $._task_body
+  ),
+
+  _task_body: $ => seq(
     choice(
       seq(';', repeat($.tf_item_declaration)),
       seq('(', optional($.tf_port_list), ')', ';', repeat($.block_item_declaration))
     ),
+    $._task_statements
+  ),
+
+  _task_statements: $ => seq(
     repeat($.statement_or_null),
     enclosing('endtask', $.task_identifier)
   ),
@@ -1637,8 +1693,12 @@ const rules = {
       seq($.data_type_or_implicit, optional(field('name', $.port_identifier))),
       field('name', $.port_identifier),
     ),
-    repeat($._variable_dimension),
-    optseq('=', $.expression)
+    optional($._tf_port_item_tail)
+  ),
+
+  _tf_port_item_tail: $ => choice(
+    seq(repeat1($._variable_dimension), optseq('=', $.expression)),
+    seq('=', $.expression)
   ),
 
   tf_port_direction: $ => prec('tf_port_direction', choice(
@@ -1795,6 +1855,10 @@ const rules = {
     'property',
     field('name', $.property_identifier),
     optseq('(', optional($.property_port_list), ')'),
+    $._property_declaration_body
+  ),
+
+  _property_declaration_body: $ => seq(
     ';',
     repeat($.assertion_variable_declaration),
     $.property_spec,
@@ -1854,7 +1918,12 @@ const rules = {
   sequence_declaration: $ => seq(
     'sequence',
     field('name', $.sequence_identifier),
-    optseq('(', optional($.sequence_port_list), ')'), ';',
+    optseq('(', optional($.sequence_port_list), ')'),
+    $._sequence_declaration_body
+  ),
+
+  _sequence_declaration_body: $ => seq(
+    ';',
     repeat($.assertion_variable_declaration),
     $.sequence_expr, optional(';'),
     enclosing('endsequence', $.sequence_identifier)
@@ -1967,6 +2036,10 @@ const rules = {
       ),
       seq('extends', field('parent', $.covergroup_identifier))
     ),
+    $._covergroup_declaration_body
+  ),
+
+  _covergroup_declaration_body: $ => seq(
     ';',
     repeat($.coverage_spec_or_option),
     enclosing('endgroup', $.covergroup_identifier),
@@ -2040,7 +2113,7 @@ const rules = {
         // Branch 5
         seq(optseq('[', ']'), '=', $.trans_list),
       ),
-      optseq('iff', '(', $.expression, ')')
+      optional($._bins_or_options_iff)
     ),
     // Branches 6-7
     seq($.bins_keyword, field('name', $.bin_identifier),
@@ -2048,8 +2121,10 @@ const rules = {
         seq(optseq('[', optional($._covergroup_expression), ']'), '=', 'default'),
         seq('=', 'default', 'sequence')
       ),
-      optseq('iff', '(', $.expression, ')')
+      optional($._bins_or_options_iff)
     )),
+
+  _bins_or_options_iff: $ => seq('iff', '(', $.expression, ')'),
 
   bins_keyword: $ => choice('bins', 'illegal_bins', 'ignore_bins'),
 
@@ -2472,10 +2547,14 @@ const rules = {
       optseq(field('name', $.generate_block_identifier), ':'),
       'begin',
       optseq(':', field('name', $.generate_block_identifier)),
-      repeat($._generate_item),
-      'end',
-      optseq(':', field('name', $.generate_block_identifier))
+      $._generate_block_body
     )
+  ),
+
+  _generate_block_body: $ => seq(
+    repeat($._generate_item),
+    'end',
+    optseq(':', field('name', $.generate_block_identifier))
   ),
 
   _generate_item: $ => choice(
@@ -2701,6 +2780,10 @@ const rules = {
   seq_block: $ => seq(
     'begin', optseq(':', $.block_identifier),
     repeat($.block_item_declaration),
+    $._seq_block_body
+  ),
+
+  _seq_block_body: $ => seq(
     repeat($.statement_or_null),
     enclosing('end', $.block_identifier)
   ),
@@ -2708,6 +2791,10 @@ const rules = {
   par_block: $ => seq(
     'fork', optseq(':', $.block_identifier),
     repeat($.block_item_declaration),
+    $._par_block_body
+  ),
+
+  _par_block_body: $ => seq(
     repeat($.statement_or_null),
     enclosing($.join_keyword, $.block_identifier)
   ),
@@ -2840,8 +2927,10 @@ const rules = {
     optional($.unique_priority),
     'if', '(', $.cond_predicate, ')', $.statement_or_null, optional($.conditional_compilation_directive),                 // $.conditional_compilation_directive out of LRM
     repseq('else', 'if', '(', $.cond_predicate, ')', $.statement_or_null, optional($.conditional_compilation_directive)), // $.conditional_compilation_directive out of LRM
-    prec.dynamic(-1, optseq('else', $.statement_or_null))
+    optional($._conditional_statement_else)
   ),
+
+  _conditional_statement_else: $ => prec.dynamic(-1, seq('else', $.statement_or_null)),
 
   unique_priority: $ => choice('unique', 'unique0', 'priority'),
 
@@ -2984,8 +3073,7 @@ const rules = {
     seq('while', '(', $.expression, ')', $.statement_or_null),
     seq(
       'for',
-      '(', optional($.for_initialization), ';', optional($.expression), ';', optional($.for_step), ')',
-      $.statement_or_null
+      '(', optional($.for_initialization), ';', optional($.expression), ';', $._for_step_and_body
     ),
     seq('do', $.statement_or_null, 'while', '(', $.expression, ')', ';'),
     seq(
@@ -2994,6 +3082,8 @@ const rules = {
       $.statement
     )
   ),
+
+  _for_step_and_body: $ => seq(optional($.for_step), ')', $.statement_or_null),
 
   for_initialization: $ => choice(
     $.list_of_variable_assignments,
@@ -3756,14 +3846,18 @@ const rules = {
     $.array_method_name,
     repeat($.attribute_instance),
     optseq('(', optional($.list_of_arguments), ')'),
-    optseq('with', '(', $.expression, ')')
+    optional($._array_manipulation_call_with)
   )),
+
+  _array_manipulation_call_with: $ => seq('with', '(', $.expression, ')'),
 
   randomize_call: $ => prec.right(seq(
     'randomize', repeat($.attribute_instance),
     optseq('(', optchoice($.variable_identifier_list, 'null'), ')'),
-    optseq('with', optseq('(', optional($.identifier_list), ')'), $.constraint_block)
+    optional($._randomize_call_with)
   )),
+
+  _randomize_call_with: $ => seq('with', optseq('(', optional($.identifier_list), ')'), $.constraint_block),
 
   variable_identifier_list: $ => commaSep1(choice(
     $.variable_identifier,
@@ -4092,14 +4186,16 @@ const rules = {
       // This branch does not support $.text_macro_usage as $.hierarchical_identifier does
       repeat(seq('.', $.member_identifier, repeat($.bit_select))), '.', $.member_identifier,
       repeat($.bit_select),
-      optseq('[', $._part_select_range, ']')
+      optional($._select_part_select)
     )),
     prec.dynamic(-1, seq(
       repeat1($.bit_select),
-      optseq('[', $._part_select_range, ']')
+      optional($._select_part_select)
     )),
-    prec.dynamic(0, seq('[', $._part_select_range, ']'))
+    prec.dynamic(0, $._select_part_select)
   ),
+
+  _select_part_select: $ => seq('[', $._part_select_range, ']'),
 
   // Modified to avoid matching empty string
   nonrange_select: $ => choice(
@@ -4120,14 +4216,16 @@ const rules = {
     seq(
       repeat(seq('.', $.member_identifier, optional($.constant_bit_select))), '.', $.member_identifier,
       optional($.constant_bit_select),
-      optseq('[', $._constant_part_select_range, ']')
+      optional($._constant_select_part_select)
     ),
     seq(
       $.constant_bit_select,
-      optseq('[', $._constant_part_select_range, ']')
+      optional($._constant_select_part_select)
     ),
-    seq('[', $._constant_part_select_range, ']'),
+    $._constant_select_part_select,
   ),
+
+  _constant_select_part_select: $ => seq('[', $._constant_part_select_range, ']'),
 
   cast: $ => seq($.casting_type, '\'', '(', $.expression, ')'),
 
