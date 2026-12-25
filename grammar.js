@@ -4208,6 +4208,7 @@ const rules = {
       field('base', $.decimal_base),
       field('value', choice(
         $.unsigned_number,
+        $.text_macro_usage,
         seq($.x_digit, token.immediate(/_*/)),
         seq($.z_digit, token.immediate(/_*/)),
       ))
@@ -4217,19 +4218,19 @@ const rules = {
   binary_number: $ => seq(
     field('size', optional($._size)),
     field('base', $.binary_base),
-    field('value', $.binary_value)
+    field('value', choice($.binary_value, $.text_macro_usage))
   ),
 
   octal_number: $ => seq(
     field('size', optional($._size)),
     field('base', $.octal_base),
-    field('value', $.octal_value)
+    field('value', choice($.octal_value, $.text_macro_usage))
   ),
 
   hex_number: $ => seq(
     field('size', optional($._size)),
     field('base', $.hex_base),
-    field('value', $.hex_value)
+    field('value', choice($.hex_value, $.text_macro_usage))
   ),
 
   sign: $ => token(choice('+', '-')), // Unused, leave as a reference
