@@ -944,7 +944,9 @@ const rules = {
     seq(optional('soft'), $.expression_or_dist, ';'),
     seq($.uniqueness_constraint, ';'),
     prec.right(PREC.IMPLICATION, seq($.expression, '->', $.constraint_set)),
-    prec.right(seq('if', '(', $.expression, ')', $.constraint_set, optseq('else', $.constraint_set))),
+    seq('if', '(', $.expression, ')', $.constraint_set),
+    prec(1, seq('if', '(', $.expression, ')', $.constraint_set, 'else', $.constraint_set)), // prec: dangling else binds to the closest if
+    seq('if', '(', $.expression, ')', $.constraint_set, repeat1($.conditional_compilation_directive), 'else', $.constraint_set), // Out of LRM
     seq('foreach', '(', $.ps_or_hierarchical_array_identifier, '[', optional($.loop_variables), ']', ')', $.constraint_set),
     seq('disable', 'soft', $.constraint_primary, ';')
   ),
@@ -6293,6 +6295,13 @@ module.exports = grammar({
     //   1: ... (block_item_declaration  $._directives  net_declaration ...)
     //   2: ... (statement_item  $._directives  statement ...)
     [$.block_item_declaration, $.statement_item],
+
+    // Allow compiler directives between a constraint if and its else: a directive after the
+    // constraint_set only belongs to the if when an else follows.
+    //   if (a) { x == 1; }  `ifdef ABC  else { x == 2; }  `endif
+    //   1: (constraint_expression  'if' ... constraint_set)  •  '`ifdef'  …
+    //   2: (constraint_expression  'if' ... constraint_set  •  conditional_compilation_directive  'else' ...)
+    [$.constraint_expression],
 
     // Out of LRM(#100): keep both tf_call and lvalue_tf_call alive until the next token
     [$.tf_call, $._lvalue_tf_call_parens],
