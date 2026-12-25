@@ -3000,10 +3000,10 @@ const rules = {
     commaSep1($.for_variable_declaration)
   ),
 
-  for_variable_declaration: $ => prec.left(seq(
+  for_variable_declaration: $ => seq(
     optional('var'), $.data_type,
     commaSep1(seq($.variable_identifier, '=', $.expression))
-  )),
+  ),
 
   for_step: $ => commaSep1($._for_step_assignment),
 
@@ -6170,6 +6170,12 @@ module.exports = grammar({
     [$.blocking_assignment, $.variable_lvalue],
     [$.blocking_assignment, $.primary, $.variable_lvalue, $.nonrange_variable_lvalue],
 
+
+    // A ',' after a for_variable_declaration starts either another variable of the same type
+    // or another declaration:
+    //   1: for (int i = 0, j = 0; ...)
+    //   2: for (int i = 0, int j = 0; ...)
+    [$.for_variable_declaration],
 
     // After removing $.constant_primary from $.casting_type to fix issue with concatenation on RHS
     [$._simple_type, $.blocking_assignment, $._assignment_pattern_expression_type, $.class_qualifier],
